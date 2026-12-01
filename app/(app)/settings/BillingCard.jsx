@@ -13,7 +13,7 @@ import LocalDateTime from "@/components/app/LocalDateTime";
 // providers, Billing Co's extra users. (Billing Co's extra providers are
 // billed after the month, shown apart.)
 const monthlyTotal = (org) =>
-  org.plan === "billing_co" ? monthlyPrice(org.user_limit) : org.plan === "practice" ? PLANS.practice.price + Math.max(0, org.provider_limit - 15) * 25 : PLANS[org.plan].price;
+  org.plan === "billing_co" ? monthlyPrice(org.user_limit) : PLANS[org.plan].price;
 
 const day = (iso) => (iso ? formatDate(new Date(iso).toISOString().slice(0, 10)) : null);
 
@@ -46,14 +46,9 @@ export default function BillingCard({ extras, org, providersUsed, usage, request
           <p className="text-base font-semibold text-ink-900">
             {current.label} · ${monthlyTotal(org)}/month
           </p>
-          {org.plan === "practice" && org.provider_limit > 15 && (
+          {(org.plan === "practice" || org.plan === "billing_co") && org.extra_providers > 0 && (
             <p className="text-xs text-ink-500">
-              ${current.price} + {org.provider_limit - 15} extra provider{org.provider_limit - 15 === 1 ? "" : "s"} × $25
-            </p>
-          )}
-          {org.plan === "billing_co" && org.extra_providers > 0 && (
-            <p className="text-xs text-ink-500">
-              Plus {org.extra_providers} extra provider{org.extra_providers === 1 ? "" : "s"} × $15, billed on the next invoice.
+              Plus {org.extra_providers} extra provider{org.extra_providers === 1 ? "" : "s"} × ${org.plan === "practice" ? 25 : 15}, billed on the next invoice.
             </p>
           )}
           {org.plan === "billing_co" && org.user_limit > INCLUDED_USERS && (

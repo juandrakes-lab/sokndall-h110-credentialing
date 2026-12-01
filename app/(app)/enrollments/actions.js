@@ -1,5 +1,7 @@
 "use server";
 
+import { redirect } from "next/navigation";
+
 import { revalidatePath } from "next/cache";
 import { getAppContext } from "@/lib/org";
 import { todayISO } from "@/lib/credentials";
@@ -45,6 +47,9 @@ export async function setEnrollmentStatus(providerId, payerId, formData) {
 
   const { supabase } = await getAppContext();
   const error = await applyStatus(supabase, providerId, payerId, status);
+  // No room for another provider in work (Practice, Billing Co): back to the
+  // matrix with the options instead of an error page.
+  if (error?.message?.includes("PROVIDER_LIMIT_REACHED")) redirect(`/enrollments?open=${providerId}.${payerId}&limit=1`);
   if (error) throw new Error(error.message);
   refresh();
 }
@@ -87,7 +92,7 @@ export async function setStatusForCells(cellKeys, status) {
   const failed = [];
   for (const { providerId, payerId } of cells) {
     const error = await applyStatus(supabase, providerId, payerId, status);
-    if (error) failed.push(error.message);
+    if (error) failed.push(error.message.includes("PROVIDER_LIMIT_REACHED") ? "no room for another provider in work — add extra providers in Settings → Billing" : error.message);
     else done += 1;
   }
   refresh();

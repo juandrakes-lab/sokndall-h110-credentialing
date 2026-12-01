@@ -9,7 +9,9 @@ import ProviderForm from "../ProviderForm";
 export default async function NewProviderPage() {
   const { supabase, org, practice } = await getAppContext();
   const used = await providerCount(supabase, org.id);
-  const atLimit = used >= org.provider_limit;
+  // Practice and Billing Co: a new provider starts in maintenance, so adding
+  // one never hits the limit (it is checked when an application opens).
+  const atLimit = org.plan === "solo" && used >= org.provider_limit;
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-8">
@@ -20,7 +22,7 @@ export default async function NewProviderPage() {
           </Link>
         }
         title="New provider"
-        description={`${used} of ${org.provider_limit} providers on your plan are in use.`}
+        description={org.plan === "solo" ? `${used} of ${org.provider_limit} providers on your plan are in use.` : `${used} of ${org.provider_limit} providers in work. A new provider starts in maintenance until an application opens.`}
       />
 
       {atLimit ? (

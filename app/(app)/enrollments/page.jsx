@@ -1,3 +1,4 @@
+import LimitNotice from "@/components/app/LimitNotice";
 import { atRisk, atRiskLabel } from "@/lib/at-risk";
 import Link from "next/link";
 import HeaderActions from "@/components/app/HeaderActions";
@@ -98,6 +99,8 @@ export default async function EnrollmentsPage({ searchParams }) {
   return (
     <div className="flex flex-col gap-6">
       {header}
+
+      {sp.limit && <LimitNotice org={org} />}
 
       <Card className="px-5 py-5">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2">

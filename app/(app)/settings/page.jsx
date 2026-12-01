@@ -1,3 +1,5 @@
+import ProviderBillingSummary from "./ProviderBillingSummary";
+import { hasMaintenance, maintenanceSoFar, providerStates } from "@/lib/maintenance";
 import WorkflowOptions from "./WorkflowOptions";
 import { saveWorkflowOptions } from "./workflow-actions";
 import ExtraProvidersCard from "./ExtraProvidersCard";
@@ -47,7 +49,7 @@ function Section({ title, description, children }) {
 
 export default async function SettingsPage({ searchParams }) {
   const sp = await searchParams;
-  const { supabase, user, org, role, practice, clients, multiClient } = await getAppContext();
+  const { supabase, supabaseAll, user, org, role, practice, clients, multiClient } = await getAppContext();
   const owner = role === "owner";
 
   const TABS = [
@@ -73,12 +75,12 @@ export default async function SettingsPage({ searchParams }) {
     owner && org.plan === "billing_co" && org.user_limit > 10 && org.polar_subscription_id
       ? await pendingSeatChange(org.polar_subscription_id).catch(() => null)
       : null;
-  // Practice: its seats are providers; Polar knows the period and any
-  // decrease waiting for renewal.
-  const practiceSub =
-    owner && org.plan === "practice" && org.polar_subscription_id && tab === "billing"
-      ? await createPolarClient().subscriptions.get({ id: org.polar_subscription_id }).catch(() => null)
-      : null;
+  // Practice and Billing Co (2026-12-01): each provider's state, and what
+  // maintenance adds to the next invoice so far.
+  const billingView = owner && tab === "billing" && hasMaintenance(org.plan);
+  const [states, maintenanceBilled] = billingView ? await Promise.all([providerStates(supabaseAll), maintenanceSoFar(supabaseAll, org)]) : [[], 0];
+  // Solo counts every active provider, so a move down to it does too.
+  const activeAll = (await supabaseAll.from("cred_providers").select("id", { count: "exact", head: true }).eq("status", "active")).count ?? used;
   const clientIdsOf = new Map((access ?? []).map((m) => [m.user_id, m.client_ids]));
   const members = (directory ?? []).map((m) => ({ ...m, client_ids: clientIdsOf.get(m.user_id) ?? null }));
   // One email covers several items (several log rows); show each email once.
@@ -120,7 +122,7 @@ export default async function SettingsPage({ searchParams }) {
             <Section title="Plan" description="What this account's plan covers. Only the owner can change it.">
               <StatRow>
                 <StatCard label="Plan" value={plan.label} suffix={`$${plan.price}/mo`} icon={ICONS.card} />
-                <StatCard label="Providers" value={used} suffix={`of ${org.provider_limit}`} icon={ICONS.providers} meter={used / org.provider_limit} />
+                <StatCard label={org.plan === "solo" ? "Providers" : "Providers in work"} value={used} suffix={`of ${org.provider_limit}`} icon={ICONS.providers} meter={used / org.provider_limit} />
                 <StatCard label="Document storage" value={plan.storageLabel} icon={ICONS.documents} />
               </StatRow>
             </Section>
@@ -155,7 +157,7 @@ export default async function SettingsPage({ searchParams }) {
           <Section title="What you're using" description="Your plan's limits and how much of each you have in use today.">
             <StatRow>
               <StatCard label="Plan" value={plan.label} suffix={`$${plan.price}/mo`} icon={ICONS.card} />
-              <StatCard label="Providers" value={used} suffix={`of ${org.provider_limit}`} icon={ICONS.providers} meter={used / org.provider_limit} />
+              <StatCard label={org.plan === "solo" ? "Providers" : "Providers in work"} value={used} suffix={`of ${org.provider_limit}`} icon={ICONS.providers} meter={used / org.provider_limit} />
               <StatCard
                 label="Users"
                 value={members.length}
@@ -187,21 +189,29 @@ export default async function SettingsPage({ searchParams }) {
               <BillingCard
                 extras={
                   EXTRA[org.plan] && org.polar_subscription_id ? (
-                    <ExtraProvidersCard
-                      plan={org.plan}
-                      planPrice={PLANS[org.plan].price}
-                      otherMonthly={org.plan === "billing_co" ? monthlyPrice(org.user_limit) - PLANS.billing_co.price : 0}
-                      current={extraOf(org)}
-                      used={used}
-                      peak={org.extra_providers_peak ?? 0}
-                      periodStart={practiceSub?.currentPeriodStart?.toISOString?.() ?? null}
-                      periodEnd={org.current_period_end}
-                      trialing={org.subscription_status === "trialing"}
-                      pending={practiceSub?.pendingUpdate?.seats ?? null}
-                    />
+                    <div className="flex flex-col gap-3">
+                      <ProviderBillingSummary
+                        states={states}
+                        planLabel={PLANS[org.plan].label}
+                        planPrice={PLANS[org.plan].price}
+                        extraUsersMonthly={org.plan === "billing_co" ? monthlyPrice(org.user_limit) - PLANS.billing_co.price : 0}
+                        extraPrice={EXTRA[org.plan].price}
+                        extraBilled={Math.max(org.extra_providers_peak ?? 0, extraOf(org))}
+                        maintenanceBilled={maintenanceBilled}
+                        periodEnd={org.current_period_end}
+                      />
+                      <ExtraProvidersCard
+                        plan={org.plan}
+                        planPrice={PLANS[org.plan].price}
+                        current={extraOf(org)}
+                        used={used}
+                        peak={org.extra_providers_peak ?? 0}
+                        periodEnd={org.current_period_end}
+                      />
+                    </div>
                   ) : null
                 }
-                org={org} providersUsed={used} usage={{ providers: used, users: seatsInUse(directory ?? [], invitations ?? []), clients: clients.length }} requestedPlan={sp.plan_change} resubscribed={sp.resubscribed === "1"} planError={sp.plan_error === "1"} />
+                org={org} providersUsed={used} usage={{ providers: used, activeAll, users: seatsInUse(directory ?? [], invitations ?? []), clients: clients.length }} requestedPlan={sp.plan_change} resubscribed={sp.resubscribed === "1"} planError={sp.plan_error === "1"} />
             )}
           </Section>
 

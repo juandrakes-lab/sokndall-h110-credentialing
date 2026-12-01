@@ -54,7 +54,7 @@ export const PLANS = {
     },
   ],
   note:
-    "Need more than 15? Add providers at $25/month each, up to 30. On Billing Co, providers beyond 50 are $15/month each, billed on the next invoice. Every plan is monthly and cancels from Settings. Billing Co includes 10 users; each one after that is $39 a month. 14-day trial, card up front, nothing charged before day 15.",
+    "Need more than 15 in work? Add providers at $25/month each, up to 30; on Billing Co, $15/month each beyond 50. Both are billed on the next invoice. A provider whose applications are all approved or denied moves to maintenance: $6/month, and it doesn't count toward any of these limits. Every plan is monthly and cancels from Settings. Billing Co includes 10 users; each one after that is $39 a month. 14-day trial, card up front, nothing charged before day 15.",
   // Copy brief 2026-09-22: under the three plans, not inside the Billing Co
   // card — the reader still choosing between Practice and Billing Co is the one
   // who needs it. Never a response-time promise (founder, 2026-09-22), and the
@@ -245,6 +245,7 @@ export const MATRIX = {
   afterUsers: [
     { label: "Additional users", cells: ["Not available", "Not available", "$39 a month each"] },
     { label: "Additional providers", cells: ["Not available", "$25 a month each, up to 30", "$15 a month each"] },
+    { label: "Providers in maintenance", cells: ["Not available", "$6 a month each", "$6 a month each"] },
   ],
   rows: [
     { label: "Separate client organizations", cells: ["Not included", "Included", "Included"] },

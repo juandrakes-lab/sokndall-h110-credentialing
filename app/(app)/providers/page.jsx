@@ -55,7 +55,10 @@ export default async function ProvidersPage() {
     return <p className="text-sm text-status-expired">Couldn&apos;t load providers: {error.message}</p>;
   }
 
-  const atLimit = usage.count >= org.provider_limit;
+  // Solo: every active provider takes a place. Practice and Billing Co: only
+  // providers in work; adding one is always possible (it starts in maintenance).
+  const full = usage.count >= org.provider_limit;
+  const atLimit = org.plan === "solo" && full;
   const writable = accountAccess(org).writable;
   const readOnly = writable ? usage.overLimit : new Set(providers.map((p) => p.id));
 
@@ -104,13 +107,13 @@ export default async function ProvidersPage() {
       {providers.length > 0 && (
         <StatRow>
           <StatCard
-            label="On your plan"
+            label={org.plan === "solo" ? "On your plan" : "In work"}
             value={usage.count}
             suffix={`of ${org.provider_limit}`}
             icon={ICONS.providers}
             meter={usage.count / org.provider_limit}
-            tone={atLimit ? "amber" : "brand"}
-            hint={atLimit ? "Every seat on the plan is in use." : `${org.provider_limit - usage.count} still available.`}
+            tone={full ? "amber" : "brand"}
+            hint={full ? (org.plan === "solo" ? "Every seat on the plan is in use." : "No room for another in work. Providers in maintenance don't count.") : `${org.provider_limit - usage.count} still available.`}
           />
           <StatCard
             label="Everything current"
@@ -131,7 +134,7 @@ export default async function ProvidersPage() {
         </StatRow>
       )}
 
-      {writable && atLimit && <LimitNotice org={org} />}
+      {writable && full && <LimitNotice org={org} />}
 
       <Card className="overflow-hidden">
         {providers.length === 0 ? (

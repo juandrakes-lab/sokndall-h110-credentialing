@@ -19,18 +19,21 @@ export default async function LimitNotice({ org }) {
     <div className="flex flex-col gap-3 rounded-xl border border-status-expiring/30 bg-status-expiring-bg px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
       <div className="text-sm text-ink-900">
         <p className="font-medium">
-          Your {plan.label} plan has room for {org.provider_limit} providers, and all {org.provider_limit} are in use.
+          {org.plan === "solo" ? `Your Solo plan has room for ${org.provider_limit} providers, and all ${org.provider_limit} are in use.` : `Your ${plan.label} plan has room for ${org.provider_limit} providers in work, and all ${org.provider_limit} are.`}
         </p>
         <ul className="mt-1 flex flex-col gap-0.5 text-ink-700">
           <li>
-            Free a seat: mark a provider you no longer credential as <span className="font-medium">Inactive</span> on their
-            page. Their history stays.
+            {org.plan === "solo" ? (
+              <>Free a seat: mark a provider you no longer credential as <span className="font-medium">Inactive</span> on their page. Their history stays.</>
+            ) : (
+              <>A provider whose applications are all approved or denied moves to maintenance ($6 a month) and frees room on its own. Or mark one <span className="font-medium">Inactive</span>.</>
+            )}
           </li>
           {canAdd && (
             <li>
               Add providers: ${rule.price}/month each
               {rule.max ? `, up to ${rule.max} in all` : ""}
-              {org.plan === "billing_co" ? ", billed on your next invoice" : ", charged now for the rest of the month"}.
+, billed on your next invoice.
               {role !== "owner" && " The account owner can add them."}
             </li>
           )}
