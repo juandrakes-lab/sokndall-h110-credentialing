@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { IN_WORK, MAINTENANCE_PRICE } from "@/lib/maintenance";
 import HeaderActions from "@/components/app/HeaderActions";
 import { getAppContext, providerUsage } from "@/lib/org";
 import { providerIssues } from "@/lib/consistency";
@@ -73,7 +74,11 @@ export default async function ProvidersPage() {
     standing: standing(p.cred_credentials ?? []),
     issues: providerIssues(p, practice, providers, p.cred_credentials ?? []),
     pipeline: byProvider.get(p.id) ?? {},
+    // Practice and Billing Co (2026-12-01): no application in progress means
+    // maintenance — $6 a month, and no room taken against the plan.
+    maintenance: org.plan !== "solo" && p.status === "active" && !IN_WORK.some((s) => (byProvider.get(p.id)?.[s] ?? 0) > 0),
   }));
+  const inMaintenance = rows.filter((r) => r.maintenance).length;
 
   const allCurrent = rows.filter((r) => r.standing.rank === 3).length;
   const needWork = rows.filter((r) => r.standing.rank <= 1).length;
@@ -113,7 +118,10 @@ export default async function ProvidersPage() {
             icon={ICONS.providers}
             meter={usage.count / org.provider_limit}
             tone={full ? "amber" : "brand"}
-            hint={full ? (org.plan === "solo" ? "Every seat on the plan is in use." : "No room for another in work. Providers in maintenance don't count.") : `${org.provider_limit - usage.count} still available.`}
+            hint={
+              (full ? (org.plan === "solo" ? "Every seat on the plan is in use." : "No room for another in work.") : `${org.provider_limit - usage.count} still available.`) +
+              (inMaintenance ? ` ${inMaintenance} in maintenance, not counted.` : "")
+            }
           />
           <StatCard
             label="Everything current"
@@ -173,6 +181,11 @@ export default async function ProvidersPage() {
                             <div className="flex flex-wrap items-center gap-2 text-xs text-ink-500">
                               <span>{p.specialty ?? "No specialty"}</span>
                               {p.status === "inactive" && <Badge tone="neutral">Inactive</Badge>}
+                              {p.maintenance && (
+                                <span title={`No application in progress: in maintenance, $${MAINTENANCE_PRICE} a month on the next invoice. It takes no room on the plan.`}>
+                                  <Badge tone="neutral">Maintenance</Badge>
+                                </span>
+                              )}
                               {readOnly.has(p.id) && <Badge tone="amber">Read-only</Badge>}
                             </div>
                           </div>

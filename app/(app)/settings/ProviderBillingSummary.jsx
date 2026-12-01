@@ -39,6 +39,7 @@ export default function ProviderBillingSummary({ states, planLabel, planPrice, e
 
       <div className="rounded-md bg-ink-50 px-3 py-2">
         <p className="text-xs font-semibold text-ink-700">Next invoice{periodEnd ? ` (${day(periodEnd)})` : ""}, as of today</p>
+        <p className="text-xs text-ink-500">Maintenance is counted once a day, so a provider that changed today shows up tomorrow.</p>
         <ul className="mt-1 flex flex-col gap-0.5 text-sm text-ink-900">
           {lines.map((l) => (
             <li key={l.label} className="flex justify-between gap-3">
