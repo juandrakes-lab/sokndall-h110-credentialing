@@ -9,6 +9,8 @@ import { signOut } from "@/app/(app)/actions";
 import SubmitButton from "@/components/app/SubmitButton";
 import RecoverSubscription from "./RecoverSubscription";
 import { AuthShell } from "@/components/app/AuthParts";
+import { cookies } from "next/headers";
+import { OFFER_COOKIE, offerFor } from "@/lib/offers";
 
 export const metadata = { title: "Choose your plan — Sokndall", robots: { index: false, follow: false } };
 
@@ -24,6 +26,10 @@ export default async function StartPage({ searchParams }) {
 
   if (!user) redirect(`/signup?next=${encodeURIComponent(picked ? `/start?plan=${picked}` : "/start")}`);
   if (org) redirect("/dashboard");
+
+  // An offer link (lib/offers.js): its plan's trial is longer.
+  const offer = offerFor((await cookies()).get(OFFER_COOKIE)?.value);
+  const trialDays = (key) => (offer?.plan === key ? offer.trialDays : 14);
 
   const signOutForm = (
     <form action={signOut} className="text-ink-500">
@@ -71,7 +77,7 @@ export default async function StartPage({ searchParams }) {
             className="h-11 w-full rounded-full bg-accent-400 px-5 text-sm font-semibold text-ink-900 shadow-[0_1px_2px_rgba(14,42,46,0.14),0_8px_18px_-8px_rgba(14,42,46,0.32)] transition-colors hover:bg-[color-mix(in_srgb,var(--color-accent-400)_88%,var(--color-brand-700))]"
             pendingLabel="Opening the payment step…"
           >
-            {picked ? "Continue to payment" : "Start 14-day trial"} <span aria-hidden="true">↗</span>
+            {picked ? "Continue to payment" : `Start ${trialDays(key)}-day trial`} <span aria-hidden="true">↗</span>
           </SubmitButton>
         </div>
       </form>
@@ -84,7 +90,7 @@ export default async function StartPage({ searchParams }) {
       <AuthShell story={2}
         step={2}
         title={`Your ${PLANS[picked].label} trial`}
-        subtitle="14 days free. Your card goes in on the next step, handled by Polar; the first charge is on day 15, and you can cancel from Settings any time before."
+        subtitle={`${trialDays(picked)} days free. Your card goes in on the next step, handled by Polar; the first charge is on day ${trialDays(picked) + 1}, and you can cancel from Settings any time before.`}
         footer={
           <div className="flex flex-col gap-3">
             <Link href="/start" className="font-medium text-brand-600 hover:underline">

@@ -134,15 +134,19 @@ function Signup() {
   const joining = next.startsWith("/invite/");
 
   const signInHref = `/login${params.toString() ? `?${params.toString()}` : ""}`;
+  // Came through an offer link (/offer/<code>): only the length is shown here;
+  // the server checks the offer itself before the checkout.
+  const offered = Number(params.get("offer"));
+  const trialDays = Number.isInteger(offered) && offered > 14 && offered <= 60 ? offered : 14;
 
   return (
     <AuthShell story={1}
       step={joining ? undefined : 1}
-      title={joining ? "Create your login" : "Start your 14-day trial"}
+      title={joining ? "Create your login" : `Start your ${trialDays}-day trial`}
       subtitle={
         joining
           ? "Then you'll join the account that invited you. Nothing to pay — the owner's plan covers you."
-          : "Create your account first. Your card goes in on the payment step; you're not charged until day 15."
+          : `Create your account first. Your card goes in on the payment step; you're not charged until day ${trialDays + 1}.`
       }
       eyebrow={
         plan && (
