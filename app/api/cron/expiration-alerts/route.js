@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { isAuthorizedCronRequest } from "@/lib/cron";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { runAlerts } from "@/lib/notifications/send";
+import { claimAndSend, runAlerts } from "@/lib/notifications/send";
+import { runClientStatusEmails } from "@/lib/client-status-email";
+import { demoOrgIds } from "@/lib/demo-cron";
 import { reconcileExpiredSeats } from "@/lib/seats";
 import { runTrialEndingNotices } from "@/lib/trial-emails";
 import { runDemoLifecycle } from "@/lib/demo-cron";
@@ -33,10 +35,12 @@ export async function GET(request) {
     const refundedSeats = await reconcileRefundedSeats(admin, scope);
     // Practice and Billing Co: maintenance providers, $6 each on the next invoice.
     const maintenance = await runMaintenanceBilling(admin, scope);
+    // The weekly status email each client gets on the day its firm chose.
+    const clientStatus = await runClientStatusEmails(admin, { orgIds: scope.orgIds, claimAndSend, demoIds: await demoOrgIds(admin) });
     // Demo accounts: prepared moments, Juan's summary at the end, deletion.
     // Only on the full run — a manual ?org= run is for one real account.
     const demos = org ? null : await runDemoLifecycle(admin);
-    return NextResponse.json({ sent: results.filter((r) => r.status === "sent").length, results, seats, trialEnding, extraProviders, refundedSeats, maintenance, demos });
+    return NextResponse.json({ sent: results.filter((r) => r.status === "sent").length, results, seats, trialEnding, extraProviders, refundedSeats, maintenance, clientStatus, demos });
   } catch (err) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }

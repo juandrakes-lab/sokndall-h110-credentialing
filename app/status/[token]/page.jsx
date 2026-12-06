@@ -48,6 +48,14 @@ export default async function LiveStatusPage({ params, searchParams }) {
         <div className="mx-auto max-w-[60rem] rounded-2xl shadow-[0_1px_3px_rgba(14,42,46,0.08)] print:shadow-none">
           <ReportDocument data={data} generatedAt={now} shared live />
         </div>
+        {data.firm?.name && (
+          <p className="mt-4 text-center text-[0.6875rem] text-ink-500/70 print:hidden">
+            Shared by {data.firm.name} · Powered by{" "}
+            <a href="https://sokndall.com" className="underline">
+              Sokndall
+            </a>
+          </p>
+        )}
       </div>
     </div>
   );

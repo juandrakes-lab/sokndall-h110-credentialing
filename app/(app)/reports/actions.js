@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getAppContext } from "@/lib/org";
 import { SHARE_DAYS, buildReportSnapshot } from "@/lib/reports";
+import { sendPreview } from "@/lib/client-status-email";
 
 // Client status reports (pedido 2026-10-19, función 1). Everything runs as
 // the signed-in user: the snapshot is read through their RLS-scoped client,
@@ -91,4 +92,41 @@ export async function revokeLiveLink() {
   const { error } = await supabase.rpc("cred_revoke_live_link", { p_client_org_id: client.id });
   if (error) throw new Error(error.message);
   revalidatePath("/reports");
+}
+
+
+// Weekly status email to the client (pedido 2026-12-06). The database checks
+// access, the account being writable, 1-3 addresses, and keeps unsubscribed
+// addresses unsubscribed.
+export async function saveClientStatusEmail(_prev, formData) {
+  const { supabase, client } = await getAppContext();
+  if (!client) return { error: "No client is open." };
+  const enabled = formData.get("enabled") === "on";
+  const emails = [0, 1, 2].map((i) => formData.get(`email${i}`)?.toString().trim() ?? "").filter(Boolean);
+  const bad = emails.find((e) => !/^[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]+$/.test(e));
+  if (bad) return { error: `"${bad}" doesn't look like an email address.` };
+  const weekday = Number(formData.get("weekday"));
+  const { error } = await supabase.rpc("cred_set_client_status_email", {
+    p_client_org_id: client.id,
+    p_enabled: enabled,
+    p_emails: emails,
+    p_weekday: weekday,
+  });
+  if (error) return { error: error.message.replace(/^[A-Z_]+: /, "") };
+  revalidatePath("/reports");
+  revalidatePath("/clients");
+  return { notice: enabled ? "Saved. The weekly email is on." : "Saved. The weekly email is off.", at: Date.now() };
+}
+
+export async function sendClientStatusPreview() {
+  const { supabase, user, org, client } = await getAppContext();
+  if (!client || !user?.email) return { error: "No client is open." };
+  const { data: directory } = await supabase.rpc("cred_org_directory");
+  const owner = (directory ?? []).find((d) => d.role === "owner");
+  try {
+    await sendPreview(supabase, { org, client, to: user.email, replyTo: owner?.email });
+  } catch (err) {
+    return { error: `Couldn't send the preview: ${err.message}` };
+  }
+  return { notice: `Preview sent to ${user.email}.`, at: Date.now() };
 }

@@ -98,3 +98,31 @@ export async function removePhoto() {
   revalidatePath("/", "layout");
   return { notice: "Photo removed." };
 }
+
+
+// The firm's logo (pedido 2026-12-06): on the weekly client status email and
+// on the client's live status page. The owner's browser uploads it to the
+// organization's folder (storage policy: owners only); this records it.
+const LOGO_BUCKET = "cred-logos";
+export async function saveLogo(path) {
+  const { supabase, org, role } = await getAppContext();
+  if (role !== "owner") return { error: "Only the account owner can change the logo." };
+  if (typeof path !== "string" || !path.startsWith(`${org.id}/`)) return { error: "That upload isn't this account's." };
+  const previous = org.logo_path;
+  const { error } = await supabase.from("cred_organizations").update({ logo_path: path }).eq("id", org.id);
+  if (error) return { error: `Couldn't save the logo: ${error.message}` };
+  if (previous && previous !== path) await supabase.storage.from(LOGO_BUCKET).remove([previous]);
+  revalidatePath("/settings");
+  return { notice: "Logo saved. Your clients see it on the weekly email and the live status page." };
+}
+
+export async function removeLogo() {
+  const { supabase, org, role } = await getAppContext();
+  if (role !== "owner") return { error: "Only the account owner can change the logo." };
+  const previous = org.logo_path;
+  const { error } = await supabase.from("cred_organizations").update({ logo_path: null }).eq("id", org.id);
+  if (error) return { error: `Couldn't remove the logo: ${error.message}` };
+  if (previous) await supabase.storage.from(LOGO_BUCKET).remove([previous]);
+  revalidatePath("/settings");
+  return { notice: "Logo removed. Your company name shows instead." };
+}

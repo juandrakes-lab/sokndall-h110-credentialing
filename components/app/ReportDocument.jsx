@@ -52,6 +52,16 @@ export default function ReportDocument({ data, generatedAt, shared = false, live
             Demo · sample data, not a real practice
           </p>
         )}
+        {data.firm?.name && (
+          <div className="mb-4 flex items-center gap-3">
+            {data.firm.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={data.firm.logo} alt={data.firm.name} className="h-10 w-auto max-w-[14rem] object-contain" />
+            ) : (
+              <p className="text-lg font-semibold tracking-tight text-brand-700">{data.firm.name}</p>
+            )}
+          </div>
+        )}
         <p className="text-xs font-semibold uppercase tracking-[0.08em] text-brand-600">Credentialing status report</p>
         <h1 className="mt-1 text-2xl font-semibold tracking-tight">{data.client_name}</h1>
         {data.practice_name && data.practice_name !== data.client_name && <p className="text-sm text-ink-500">{data.practice_name}</p>}

@@ -21,6 +21,8 @@ import { updateAlertDays, updateOrganization, updateProfile } from "./actions";
 import ProfileForm from "./ProfileForm";
 import PhotoForm from "./PhotoForm";
 import OrganizationForm from "./OrganizationForm";
+import LogoForm from "./LogoForm";
+import { logoUrl } from "@/lib/client-status-email";
 import AlertDaysForm from "./AlertDaysForm";
 import BillingCard from "./BillingCard";
 import TeamCard from "./TeamCard";
@@ -173,6 +175,14 @@ export default async function SettingsPage({ searchParams }) {
             <Card>
               <div className="px-5 py-6">
                 <OrganizationForm action={updateOrganization} org={org} canEdit={owner} only="name" />
+              </div>
+            </Card>
+          </Section>
+
+          <Section title="Logo" description="Optional. Your clients see it on the weekly status email and on their live status page.">
+            <Card>
+              <div className="px-5 py-6">
+                <LogoForm orgId={org.id} orgName={org.name} logo={logoUrl(supabase, org.logo_path)} canEdit={owner && !org.demo} />
               </div>
             </Card>
           </Section>

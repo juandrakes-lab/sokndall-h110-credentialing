@@ -14,6 +14,7 @@ import ExportClientButton from "@/components/app/ExportClientButton";
 import { DeleteClientForm, RestoreClientForm } from "./ClientLifecycleForms";
 import DemoGuide from "@/components/app/DemoGuide";
 import { proposedFollowUp } from "@/lib/enrollments";
+import { weeklyEmailShort } from "@/lib/client-status-summary";
 
 export const metadata = { title: "Clients — Sokndall" };
 
@@ -84,6 +85,16 @@ export default async function ClientsPage({ searchParams }) {
     const t = doneBy.get(p.client_org_id) ?? { done: 0, all: 0 };
     doneBy.set(p.client_org_id, { done: t.done + items.filter((i) => i.done).length, all: t.all + items.length });
   }
+  // The weekly status email of each client (pedido 2026-12-06), one line each.
+  const [{ data: weeklyRows }, { data: weeklyTo }] = await Promise.all([
+    supabaseAll.from("cred_client_status_emails").select("client_org_id, enabled, send_weekday, last_sent_at"),
+    supabaseAll.from("cred_client_status_recipients").select("client_org_id, unsubscribed_at"),
+  ]);
+  const weeklyOf = (id) =>
+    weeklyEmailShort(
+      (weeklyRows ?? []).find((w) => w.client_org_id === id),
+      (weeklyTo ?? []).filter((r) => r.client_org_id === id)
+    );
   const pct = (id) => {
     const t = doneBy.get(id);
     return t?.all ? Math.round((100 * t.done) / t.all) : null;
@@ -178,7 +189,7 @@ export default async function ClientsPage({ searchParams }) {
             <tbody className="divide-y divide-ink-100">
               {clients.map((c) => (
                 <tr key={c.id} className="hover:bg-ink-50/70">
-                  <td className="px-5 py-3 font-medium text-ink-900">
+                  <td className="min-w-[14rem] px-5 py-3 font-medium text-ink-900">
                     {c.name}
                     {c.id === active?.id && <span className="ml-2 text-xs font-normal text-ink-500">Open now</span>}
                     {riskBy.get(c.id) > 0 && (
@@ -186,6 +197,7 @@ export default async function ClientsPage({ searchParams }) {
                         {riskBy.get(c.id)} at risk
                       </span>
                     )}
+                    <span className="mt-0.5 block whitespace-nowrap text-xs font-normal text-ink-500">{weeklyOf(c.id)}</span>
                   </td>
                   <td className="px-5 py-3 text-right tabular-nums text-ink-700">{byClient.providers.get(c.id) ?? 0}</td>
                   <td className="px-5 py-3 text-right">

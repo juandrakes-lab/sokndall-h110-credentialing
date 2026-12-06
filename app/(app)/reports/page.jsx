@@ -3,7 +3,10 @@ import { getAppContext } from "@/lib/org";
 import { formatGeneratedAt, shareState } from "@/lib/reports";
 import { Badge, Card, EmptyState, ICONS, PageHeader, SectionPill, buttonClass } from "@/components/app/ui";
 import SubmitButton from "@/components/app/SubmitButton";
-import { createLiveLink, createShareLink, deleteReport, generateReport, revokeLiveLink, revokeShareLink } from "./actions";
+import { createLiveLink, createShareLink, deleteReport, generateReport, revokeLiveLink, revokeShareLink, saveClientStatusEmail, sendClientStatusPreview } from "./actions";
+import WeeklyEmailCard from "./WeeklyEmailCard";
+import { weeklyEmailLine } from "@/lib/client-status-summary";
+import { formatDate } from "@/lib/credentials";
 import LiveLinkCard from "./LiveLinkCard";
 import ShareLinkForm from "./ShareLinkForm";
 
@@ -20,7 +23,7 @@ const STATE_BADGE = {
 // client a read-only link to that one report. The same on every plan; on
 // Billing Co it is per client because each client is its own book.
 export default async function ReportsPage() {
-  const { supabase, client, multiClient } = await getAppContext();
+  const { supabase, client, multiClient, org } = await getAppContext();
   const { data: reports } = await supabase
     .from("cred_reports")
     .select("id, generated_at, created_by, share_token_hash, share_created_at, share_expires_at, share_revoked_at, data->summary")
@@ -37,6 +40,10 @@ export default async function ReportsPage() {
   const liveLink = liveRow
     ? { since: formatGeneratedAt(liveRow.created_at), lastViewed: liveRow.last_viewed_at ? formatGeneratedAt(liveRow.last_viewed_at) : null }
     : null;
+  const [{ data: weekly }, { data: weeklyTo }] = await Promise.all([
+    supabase.from("cred_client_status_emails").select("enabled, send_weekday, last_sent_at").eq("client_org_id", client.id).maybeSingle(),
+    supabase.from("cred_client_status_recipients").select("email, unsubscribed_at").eq("client_org_id", client.id).order("created_at"),
+  ]);
   const who = (id) => (directory ?? []).find((d) => d.user_id === id)?.name ?? "Former member";
 
   const list = reports ?? [];
@@ -55,6 +62,27 @@ export default async function ReportsPage() {
           </form>
         }
       />
+
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <SectionPill icon={ICONS.mail} tone={weekly?.enabled ? "brand" : "neutral"}>
+            Weekly email
+          </SectionPill>
+          <p className="text-sm text-ink-500">Your client gets the status without asking.</p>
+        </div>
+        <Card className="overflow-hidden">
+          <WeeklyEmailCard
+            clientName={multiClient ? client.name : "your practice"}
+            firmName={org.name}
+            settings={weekly}
+            recipients={(weeklyTo ?? []).map((r) => ({ email: r.email, unsubscribed: r.unsubscribed_at ? formatDate(r.unsubscribed_at.slice(0, 10)) : null }))}
+            status={weeklyEmailLine(weekly, weeklyTo ?? [])}
+            saveAction={saveClientStatusEmail}
+            previewAction={sendClientStatusPreview}
+            canEdit
+          />
+        </Card>
+      </section>
 
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
