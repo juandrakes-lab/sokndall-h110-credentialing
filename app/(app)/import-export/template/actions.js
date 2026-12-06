@@ -4,6 +4,7 @@ import { DEMO_ACTION_ERROR } from "@/lib/demo";
 
 
 import { revalidatePath } from "next/cache";
+import { settleMaintenance } from "@/lib/maintenance-settle";
 import { getAppContext, providerCount } from "@/lib/org";
 import { fetchNppes } from "@/lib/nppes";
 import { providerErrors } from "@/lib/provider-rules";
@@ -357,5 +358,6 @@ export async function importTemplate(_prev, formData) {
   }
 
   for (const path of ["/providers", "/dashboard", "/enrollments", "/follow-ups"]) revalidatePath(path);
+  await settleMaintenance();
   return { done: true, clientName: client.name, report, problems, limit, missingTabs: parsed.missingTabs };
 }

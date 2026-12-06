@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { revalidatePath } from "next/cache";
 import { getAppContext } from "@/lib/org";
+import { settleMaintenance } from "@/lib/maintenance-settle";
 import { todayISO } from "@/lib/credentials";
 import { CADENCE_CHOICES, ENROLLMENT_STATUSES, IN_FLIGHT, STALLED_AFTER_DAYS, STALL_CHOICES, parseCellKey, proposedFollowUp } from "@/lib/enrollments";
 import { REVALIDATION_CHOICES, detailsErrors, followUpErrors, requestErrors } from "@/lib/enrollment-rules";
@@ -52,6 +53,7 @@ export async function setEnrollmentStatus(providerId, payerId, formData) {
   if (error?.message?.includes("PROVIDER_LIMIT_REACHED")) redirect(`/enrollments?open=${providerId}.${payerId}&limit=1`);
   if (error) throw new Error(error.message);
   refresh();
+  await settleMaintenance();
 }
 
 async function applyStatus(supabase, providerId, payerId, status) {
@@ -96,6 +98,7 @@ export async function setStatusForCells(cellKeys, status) {
     else done += 1;
   }
   refresh();
+  await settleMaintenance();
   return failed.length ? { done, error: `${failed.length} of ${cells.length} couldn't be changed (${failed[0]}).` } : { done };
 }
 
@@ -158,6 +161,7 @@ export async function markInfoRequested(providerId, payerId, _prev, formData) {
   });
 
   refresh();
+  await settleMaintenance();
   return { saved: Date.now() };
 }
 

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { settleMaintenance } from "@/lib/maintenance-settle";
 import { getAppContext } from "@/lib/org";
 import { fetchNppes } from "@/lib/nppes";
 import { providerErrors } from "@/lib/provider-rules";
@@ -119,6 +120,7 @@ export async function updateProvider(providerId, _prev, formData) {
   revalidatePath(`/providers/${providerId}`);
   revalidatePath("/providers");
   revalidatePath("/dashboard");
+  await settleMaintenance();
   return { notice: "Saved." };
 }
 
