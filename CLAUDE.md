@@ -35,7 +35,7 @@ every external source lives in `components/neo/sources.js`, which decides
 `nofollow` (competitors, review directories) once per source. JSON-LD comes
 from `components/neo/schema.jsx`, reading the same data the page renders.
 
-**No PHI, ever, anywhere.** Only provider identity/credential data — that's what keeps this out of HIPAA/BAA territory. Never add patient data, and never add scraping of CAQH/NPPES/payer portals/state boards — manual entry and CSV import only.
+**No PHI, ever, anywhere.** Only provider identity/credential data — that's what keeps this out of HIPAA/BAA territory. Never add patient data. **Official sources with an API or a public file are allowed** (decided 2026-12-13): NPPES (CMS's NPI Registry API), OIG's LEIE (the monthly CSV) and SAM.gov exclusions (the daily public extract). **Never scraping**, never payer portals (Availity, insurers' portals), never CAQH without a contract, never state boards by scraping. Everything stays provider data — no PHI. In the product and in marketing it is a "lookup" or "exclusion monitoring", NEVER "primary source verification". Exclusion monitoring: `lib/exclusions.js` + `app/api/cron/exclusions` (daily, 11:00 UTC) + migration `20261213000000`; matching runs in the database (`cred_check_provider_exclusion`), demo sample providers (`cred_providers.sample`) are never matched.
 
 ### Styling systems — do not cross them
 

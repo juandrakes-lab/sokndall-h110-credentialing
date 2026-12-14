@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SOURCES, alertText } from "@/lib/exclusions-labels";
 import { Suspense } from "react";
 import { getAppContext } from "@/lib/org";
 import { BUCKETS, CREDENTIAL_TYPES, CREDENTIAL_TYPE_KEYS, bucketFor, daysUntil, formatDate } from "@/lib/credentials";
@@ -116,7 +117,7 @@ export default async function DashboardPage({ searchParams }) {
   if (filters.provider) pipelineQuery = pipelineQuery.eq("provider_id", filters.provider);
   if (filters.payer) pipelineQuery = pipelineQuery.eq("payer_id", filters.payer);
 
-  const [expirations, followUps, { data: providers }, { data: payerRows }, { data: pipeline }, { data: credentialRows }] = await Promise.all([
+  const [expirations, followUps, { data: providers }, { data: payerRows }, { data: pipeline }, { data: credentialRows }, { data: exclusionRows }] = await Promise.all([
     loadExpirations(supabase, filters).catch((e) => {
       error = e;
       return [];
@@ -126,6 +127,12 @@ export default async function DashboardPage({ searchParams }) {
     supabase.from("cred_payers_org").select(PAYER_SELECT),
     pipelineQuery,
     supabase.from("cred_credentials").select("provider_id, expiration_date, cred_providers!inner(status)").eq("cred_providers.status", "active"),
+    // Possible matches on the OIG / SAM.gov exclusion lists (pedido 2026-12-13).
+    supabase
+      .from("cred_provider_exclusion_checks")
+      .select("provider_id, source, cred_providers!inner(first_name, last_name, status)")
+      .eq("status", "possible_match")
+      .eq("cred_providers.status", "active"),
   ]);
 
   if (error) {
@@ -170,11 +177,21 @@ export default async function DashboardPage({ searchParams }) {
   const overdue = queue.filter((e) => daysUntil(e.next_follow_up_date) <= 0);
   const urgentExpirations = items.filter((i) => daysUntil(i.date) <= URGENT_DAYS).sort((a, b) => a.date.localeCompare(b.date));
   const infoRequested = (pipeline ?? []).filter((e) => e.status === "info_requested");
-  const attention = urgentExpirations.length + overdue.length + infoRequested.length;
+  const exclusionMatches = exclusionRows ?? [];
+  const attention = urgentExpirations.length + overdue.length + infoRequested.length + exclusionMatches.length;
 
   // Start here: the expirations inside two weeks, then the late follow-ups,
   // most urgent first — five at most.
   const nextUp = [
+    // An exclusion match comes first: it can stop a provider from billing.
+    ...exclusionMatches.map((x) => ({
+      key: `excl-${x.provider_id}-${x.source}`,
+      title: `${x.cred_providers.first_name} ${x.cred_providers.last_name}`,
+      detail: alertText(x.source, `${x.cred_providers.first_name} ${x.cred_providers.last_name}`),
+      badge: `Check ${SOURCES[x.source].label}`,
+      tone: "red",
+      href: `/providers/${x.provider_id}#exclusions`,
+    })),
     ...urgentExpirations.map((i) => ({
       key: i.id,
       title: i.who,
@@ -252,7 +269,7 @@ export default async function DashboardPage({ searchParams }) {
 
       {/* This week at a glance: four numbers, each opening its list. */}
       <StatRow cols={4}>
-        <StatCard accent label="Need you this week" value={attention} icon={ICONS.pulse} hint="Expiring soon, overdue and payer requests." />
+        <StatCard accent label="Need you this week" value={attention} icon={ICONS.pulse} hint="Expiring soon, overdue, payer requests and exclusion matches." />
         <StatCard
           label={`Expiring within ${URGENT_DAYS} days`}
           value={urgentExpirations.length}

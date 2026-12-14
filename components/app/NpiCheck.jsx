@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { lookupNpi } from "@/lib/nppes-actions";
 import { isValidNpi } from "@/lib/nppes";
 import { buttonClass } from "@/components/app/ui";
@@ -16,19 +16,34 @@ function same(a, b) {
 //   compare   (record) => [{ label, registry, yours, match?, info? }] rows to show
 //   onApply   (record) => void, fills the form from the record
 //   expect    "individual" | "organization" — warns when the NPI is the other kind
-export default function NpiCheck({ npi, compare, onApply, expect, onRecord }) {
+//   label     the button's text ("Fill from NPI" on the provider form)
+//   auto      look it up as soon as a valid NPI is typed (once per NPI)
+export default function NpiCheck({ npi, compare, onApply, expect, onRecord, label = "Check NPI Registry", auto = false }) {
   const [result, setResult] = useState(null);
   const [pending, startTransition] = useTransition();
   // Only a well-formed NPI (10 digits, valid check digit) can be looked up.
   const ready = isValidNpi(npi ?? "");
+  const looked = useRef(null);
 
   function check() {
+    looked.current = npi;
     startTransition(async () => {
       const r = await lookupNpi(npi);
       setResult(r);
       if (r?.ok) onRecord?.(r.record);
     });
   }
+
+  // Typing the tenth valid digit looks it up; changing the number clears the
+  // previous answer, so an old record never sits next to a new NPI.
+  useEffect(() => {
+    if (!ready) {
+      setResult(null);
+      return;
+    }
+    if (auto && looked.current !== npi) check();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [npi, ready, auto]);
 
   const record = result?.ok ? result.record : null;
   const wrongKind = record && expect && record.kind !== expect;
@@ -47,12 +62,18 @@ export default function NpiCheck({ npi, compare, onApply, expect, onRecord }) {
           disabled={!ready || pending}
           className={buttonClass("secondary", "sm")}
         >
-          {pending ? "Checking…" : "Check NPI Registry"}
+          {pending ? "Looking up…" : label}
         </button>
       </div>
 
       {result && !result.ok && (
-        <p className="rounded-lg bg-status-expired-bg px-3 py-2 text-sm text-status-expired">{result.message}</p>
+        <p className={`rounded-lg px-3 py-2 text-sm ${result.demo ? "bg-brand-50 text-brand-700" : "bg-status-expired-bg text-status-expired"}`}>{result.message}</p>
+      )}
+
+      {record && !record.active && (
+        <p className="rounded-lg bg-status-expired-bg px-3 py-2 text-sm text-status-expired">
+          No active NPI found in the NPPES registry: this NPI is deactivated. You can still save the provider.
+        </p>
       )}
 
       {wrongKind && (

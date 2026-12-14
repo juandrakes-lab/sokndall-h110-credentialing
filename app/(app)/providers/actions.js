@@ -20,6 +20,7 @@ function readProvider(formData) {
   return {
     first_name: text(formData, "first_name"),
     last_name: text(formData, "last_name"),
+    credential: text(formData, "credential")?.replace(/\./g, "").toUpperCase().slice(0, 20) ?? null,
     npi: text(formData, "npi")?.replace(/\D/g, "") || null,
     caqh_id: text(formData, "caqh_id")?.replace(/\D/g, "") || null,
     taxonomy_code: text(formData, "taxonomy_code")?.toUpperCase() ?? null,
@@ -242,5 +243,16 @@ export async function deleteCredential(credentialId, providerId) {
 
   revalidatePath(`/providers/${providerId}`);
   revalidatePath("/providers");
+  revalidatePath("/dashboard");
+}
+
+// Exclusion monitoring (pedido 2026-12-13): the person's call on a possible
+// match — same person (confirmed), not the same person (dismissed), or undo.
+// The database checks access and that the account is writable.
+export async function decideExclusion(providerId, source, decision) {
+  const { supabase } = await getAppContext();
+  const { error } = await supabase.rpc("cred_decide_exclusion", { p_provider_id: providerId, p_source: source, p_decision: decision });
+  if (error) throw new Error(error.message.replace(/^[A-Z_]+: /, ""));
+  revalidatePath(`/providers/${providerId}`);
   revalidatePath("/dashboard");
 }

@@ -40,6 +40,11 @@ export default function SecurityPage() {
             policy details, CAQH IDs, payer application statuses, reference numbers and your notes
             about follow-ups. Documents you choose to attach &mdash; licenses, COIs, payer letters.
           </p>
+          <p>
+            We look up NPPES and the OIG and SAM.gov exclusion lists, which their agencies publish
+            for download. That is a lookup, not primary source verification: a possible match is a
+            reason to check the official search, and the decision stays with you.
+          </p>
         </ProseSection>
 
         <ProseSection id="not-in-the-system" heading="What is not">

@@ -14,6 +14,7 @@ import SubmitButton from "@/components/app/SubmitButton";
 const EMPTY = {
   first_name: "",
   last_name: "",
+  credential: "",
   npi: "",
   caqh_id: "",
   taxonomy_code: "",
@@ -51,6 +52,7 @@ export default function ProviderForm({ action, initial, submitLabel, cancelHref,
       ...v,
       first_name: titleCase(r.firstName) || v.first_name,
       last_name: titleCase(r.lastName) || v.last_name,
+      credential: r.credential || v.credential,
       taxonomy_code: primary?.code ?? v.taxonomy_code,
       specialty: primary?.desc ?? v.specialty,
     }));
@@ -70,17 +72,20 @@ export default function ProviderForm({ action, initial, submitLabel, cancelHref,
 
       <fieldset className="grid gap-5 sm:grid-cols-2">
         <legend className="mb-4 text-sm font-semibold text-ink-900">Identity</legend>
-        <Field label="NPI (individual)" htmlFor="npi" error={errorFor("npi")} hint="10 digits. Check it against the federal NPI Registry — it fills in the name and specialty." className="sm:col-span-2">
+        <Field label="NPI (individual)" htmlFor="npi" error={errorFor("npi")} hint="10 digits. Typing it looks it up in CMS's NPI Registry (NPPES) and proposes the name, credential and specialty; nothing changes until you press Use these values." className="sm:col-span-2">
           <div className="flex flex-col gap-3">
             <input id="npi" name="npi" inputMode="numeric" maxLength={10} value={values.npi} onChange={bind("npi", onlyDigits(10))} className={`${inputClass} font-mono sm:max-w-xs`} autoComplete="off" placeholder="1234567893" />
             <NpiCheck
               npi={values.npi}
               expect="individual"
+              label="Fill from NPI"
+              auto
               onApply={applyRegistry}
               onRecord={setRecord}
               compare={(r) => [
                 { label: "First name", registry: r.firstName, yours: values.first_name },
                 { label: "Last name", registry: r.lastName, yours: values.last_name },
+                { label: "Credential", registry: r.credential, yours: values.credential },
                 { label: "Taxonomy", registry: r.taxonomy ? `${r.taxonomy.code} — ${r.taxonomy.desc}` : "", yours: values.taxonomy_code ? `${values.taxonomy_code} — ${values.specialty}` : "", match: !r.taxonomy || (values.taxonomy_code ?? "").toUpperCase() === r.taxonomy.code || (r.taxonomies ?? []).some((t) => t.code === (values.taxonomy_code ?? "").toUpperCase()) },
                 {
                   label: "Practice location",
@@ -89,6 +94,17 @@ export default function ProviderForm({ action, initial, submitLabel, cancelHref,
                   match: !practiceAddress || !r.location || sameAddress(practiceAddress, r.location),
                   info: true,
                 },
+                ...((r.taxonomies ?? []).some((t) => t.state && t.license)
+                  ? [
+                      {
+                        label: "Licenses",
+                        registry: [...new Set((r.taxonomies ?? []).filter((t) => t.state && t.license).map((t) => `${t.state} ${t.license}`))].join(", "),
+                        yours: "Offered when you add a license",
+                        match: true,
+                        info: true,
+                      },
+                    ]
+                  : []),
               ]}
             />
           </div>
@@ -98,6 +114,9 @@ export default function ProviderForm({ action, initial, submitLabel, cancelHref,
         </Field>
         <Field label="Last name" htmlFor="last_name" required error={errorFor("last_name")}>
           <input id="last_name" name="last_name" value={values.last_name} onChange={bind("last_name")} className={inputClass} autoComplete="off" />
+        </Field>
+        <Field label="Credential (degree)" htmlFor="credential" error={errorFor("credential")} hint="As in the NPI Registry, e.g. MD, DO, NP, LCSW.">
+          <input id="credential" name="credential" maxLength={20} value={values.credential} onChange={bind("credential", (v) => v.toUpperCase())} className={`${inputClass} sm:max-w-[12rem]`} autoComplete="off" placeholder="MD" />
         </Field>
         <Field label="CAQH ID" htmlFor="caqh_id" error={errorFor("caqh_id")} hint="Digits only — the provider's CAQH ProView number.">
           <input id="caqh_id" name="caqh_id" inputMode="numeric" maxLength={10} value={values.caqh_id} onChange={bind("caqh_id", onlyDigits(10))} className={`${inputClass} font-mono`} autoComplete="off" />

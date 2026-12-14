@@ -30,6 +30,7 @@ import ReadOnlyNotice from "@/components/app/ReadOnlyNotice";
 import {
   createCredential,
   deleteCredential,
+  decideExclusion,
   deleteProvider,
   recheckProviderNppes,
   updateCredential,
@@ -39,6 +40,7 @@ import ProviderForm from "../ProviderForm";
 import CredentialForm from "./CredentialForm";
 import CredentialItem from "./CredentialItem";
 import DeleteProviderForm from "./DeleteProviderForm";
+import ExclusionCard from "./ExclusionCard";
 
 const TYPE_ORDER = ["state_license", "dea", "malpractice", "board_cert", "caqh_attestation"];
 const TAB_KEYS = ["credentials", "applications", "documents", "profile"];
@@ -58,6 +60,8 @@ export default async function ProviderPage({ params, searchParams }) {
     { data: writable },
     { data: payerRows },
     { data: enrollments },
+    { data: exclusionChecks },
+    { data: exclusionLists },
   ] = await Promise.all([
     supabase.from("cred_providers").select("*").eq("id", id).maybeSingle(),
     supabase.from("cred_credentials").select("*").eq("provider_id", id).order("expiration_date", { ascending: true, nullsFirst: false }),
@@ -72,6 +76,8 @@ export default async function ProviderPage({ params, searchParams }) {
     supabase.rpc("cred_provider_writable", { p_provider_id: id }),
     supabase.from("cred_payers_org").select(PAYER_SELECT),
     supabase.from("cred_enrollments").select("id, payer_id, status, next_follow_up_date, submitted_date, effective_date").eq("provider_id", id),
+    supabase.from("cred_provider_exclusion_checks").select("source, status, match_kind, match, list_date, checked_at, decided_at").eq("provider_id", id),
+    supabase.from("cred_exclusion_lists").select("source, file_date"),
   ]);
 
   if (!provider) notFound();
@@ -115,7 +121,7 @@ export default async function ProviderPage({ params, searchParams }) {
             <Icon d={ICONS.arrowRight} className="h-4 w-4 rotate-180" /> Providers
           </Link>
         }
-        title={`${provider.first_name} ${provider.last_name}`}
+        title={`${provider.first_name} ${provider.last_name}${provider.credential ? `, ${provider.credential}` : ""}`}
         description={[provider.specialty, provider.npi && `NPI ${provider.npi}`, provider.caqh_id && `CAQH ${provider.caqh_id}`].filter(Boolean).join(" · ") || null}
         actions={
           <>
@@ -337,6 +343,13 @@ export default async function ProviderPage({ params, searchParams }) {
         </div>
 
         <div className="flex flex-col gap-6">
+          <ExclusionCard
+            checks={exclusionChecks ?? []}
+            lists={exclusionLists ?? []}
+            decideAction={decideExclusion.bind(null, id)}
+            readOnly={readOnly || accountEnded}
+            sample={provider.sample}
+          />
           <ChecklistCard items={checklist} />
 
           <DataCheck

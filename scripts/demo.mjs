@@ -180,7 +180,7 @@ async function main() {
     for (const name of PAYERS) payerIds.push((await must(db.from("cred_payers_org").insert({ org_id: ORG, client_org_id: client, payer_global_id: globals.find((g) => g.name === name).id }).select("id").single())).id);
 
     for (const [first, last, specialty, grid] of people) {
-      const p = await must(db.from("cred_providers").insert({ practice_id: practice, first_name: first, last_name: last, specialty, npi: npi(), start_date: d(-900), status: "active", email: `${first.toLowerCase()}.${last.toLowerCase()}@example.com` }).select("id").single());
+      const p = await must(db.from("cred_providers").insert({ practice_id: practice, first_name: first, last_name: last, specialty, npi: npi(), start_date: d(-900), status: "active", sample: true, email: `${first.toLowerCase()}.${last.toLowerCase()}@example.com` }).select("id").single());
       for (const [type, extra] of [["state_license", { state: "NY", number: `NY-${100000 + credI * 37}` }], ["dea", { state: "NY", number: `DX${1000000 + credI * 91}` }], ["malpractice", { issuer: "Demo Mutual Insurance", number: `POL-${5000 + credI * 13}`, coverage: "$1M / $3M" }], ["caqh_attestation", {}]]) {
         const off = OFFS[credI++ % OFFS.length];
         const row = { org_id: ORG, client_org_id: client, provider_id: p.id, type, ...extra };
